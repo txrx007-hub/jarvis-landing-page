@@ -1014,7 +1014,7 @@ function loadStatus() {
     $("iPsram", ((s.psram_free_kb || 0) / 1024).toFixed(1) + " MB free");
     $("iRam", fmtUsage((s.ram_total_kb || 0) - (s.ram_free_kb || 0), s.ram_total_kb, false));
     $("iHeap", s.heap_largest_kb !== undefined ? s.heap_largest_kb + " KB" : "--");
-    $("iWifi", s.rssi ? s.rssi + " dBm" : "--");
+    $("iWifi", s.rssi ? s.rssi + " dBm" + (s.wifi_ps ? " · " + ({ none: "full power", min: "power save (min)", max: "power save" }[s.wifi_ps] || s.wifi_ps) : "") : "--");   // wifi_ps: revision 122 and newer
     var inK = (s.audio_in_hz || 0) / 1000, outK = (s.audio_out_hz || 0) / 1000;
     $("iAudio", !inK ? "--" : (!outK || outK === inK ? inK + " kHz" : inK + " / " + outK + " kHz"));
     renderServer(s);

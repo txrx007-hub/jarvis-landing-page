@@ -50,6 +50,8 @@ deep sleep. Replies are `application/json` unless noted. `<ip>` is the robot's a
 | `ui_render_us`, `ui_renders`, `ui_inv_px`, `ui_invs`, `ui_bars_us`, `ui_bars_n`, `fft_us`, `fft_n` | Audit counters since boot (firmware revision 106 and newer), cumulative: microseconds LVGL spent rendering and the number of renders, screen pixels and number of invalidations (areas marked for redrawing), microseconds and calls of the music bars' update, microseconds and number of spectrum windows analysed. Take two readings and divide the differences by the time between them to see where the screen's time goes |
 | `heap_largest_kb` | Largest free block of internal memory |
 | `rssi` | WiFi signal in dBm |
+| `wifi_ps` | How the Wi-Fi radio runs right now (revision 122 and newer): `none` = full power (conversation, music, notification, update or remote control), `min` / `max` = power save, the radio sleeps between beacons (idle) |
+| `radio_forced` | `true` while the remote control holds the radio awake (`/api/drive`, `?awake=1`) |
 | `server`, `server_custom` | The voice server's OTA URL in use, and whether it is an own server (`true`) or the built-in default cloud (`false`) |
 | `volume`, `volume_requested`, `volume_cap` | What the speaker plays at, what was asked for, and the limit in force (100, or 40 during quiet hours). `volume` = the lower of the other two |
 | `panel_url` | Address of the Jarvis backend control panel (`http://<server host>:8090/`) when an own server is set, otherwise `""`. The settings page shows an "Advanced" button for it (next to "Jarvis settings" at the top) |
