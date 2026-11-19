@@ -127,6 +127,16 @@ send it to a host on the internet. A full URL or any other host can only be set 
 Reply `{"ok": true, "message": "...", "server": "...", "server_custom": true}` and the robot restarts about 2 s later; a
 refused value gives `{"ok": false, "message": "<reason>"}`, a malformed body HTTP 400.
 
+## POST /api/cover (firmware 125 and newer)
+
+The cover wallpaper: a full-screen picture under the Wi-Fi icon, the mute icon and the status dot. Sent by the voice server's control panel while a Spotify song plays.
+
+- `POST /api/cover` with a body of exactly 240 x 240 pixels, RGB565, little endian (115,200 bytes): the new picture. Answer `{"ok": true, "shown": bool}`.
+- `POST /api/cover?keep=1` (no body): the picture goes on. It goes by itself 45 seconds after the last picture or keep-alive. Answer `{"ok": false, "message": "no picture"}` when the robot holds none (after a restart), so the sender sends the picture again.
+- `POST /api/cover?clear=1` (no body): the picture is over.
+
+The picture shows only while the robot is idle (Standby for 1.5 s: not listening or speaking, no idle clock, no nap, no QR page, no game, no music screen). `GET /api/status` has `"cover": true` while it is on the screen.
+
 ## POST /api/volume?value=0..100
 
 Sets the requested speaker volume (saved; the same value "turn the volume up" changes). The speaker plays at the lower of

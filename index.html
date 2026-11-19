@@ -340,12 +340,10 @@
       <div class="irow" id="iTempRow" style="display:none"><span class="k">Chip temperature</span><span class="v" id="iTemp"></span></div>
       <div class="irow"><span class="k">Camera detected</span><span class="v" id="iCamera"></span></div>
       <div class="irow"><span class="k">MAC address</span><span class="v" id="iMac"></span></div>
-      <div class="irow"><span class="k">Ping</span><span class="v" id="iPing">-- ms</span></div>
       <div class="irow"><span class="k">Mode</span><span class="v" id="iMode"></span></div>
       <div class="irow"><span class="k">Status</span><span class="v state" id="iStatus"></span></div>
       <div class="irow" id="iBrainRow" style="display:none"><span class="k">Brain</span><span class="v" id="iBrain"></span></div>
       <div class="irow" id="iFaceRow" style="display:none"><span class="k">Face finding</span><span class="v" id="iFace"></span></div>
-      <div class="irow"><span class="k">Uptime</span><span class="v" id="iUptime"></span></div>
     </div>
     <div class="icol right">
       <div class="irow"><span class="k">FPS</span><span class="v" id="iFps"></span></div>
@@ -354,8 +352,10 @@
       <div class="irow"><span class="k">RAM</span><span class="v" id="iRam"></span></div>
       <div class="irow"><span class="k">HEAP</span><span class="v" id="iHeap"></span></div>
       <div class="irow"><span class="k">WIFI</span><span class="v" id="iWifi"></span></div>
+      <div class="irow"><span class="k">Ping</span><span class="v" id="iPing">-- ms</span></div>
       <div class="irow"><span class="k">TX / RX</span><span class="v" id="iNet"><span style="color:var(--tx)">--</span> · <span style="color:var(--rx)">--</span></span></div>
       <div class="irow"><span class="k">AUDIO</span><span class="v" id="iAudio"></span></div>
+      <div class="irow"><span class="k">Uptime</span><span class="v" id="iUptime"></span></div>
     </div>
   </div>
   <div class="toggles">
@@ -366,6 +366,11 @@
   <div id="music" class="card">
     <div class="prow"><b>Music</b><span class="pstate" id="musicNow">Nothing playing</span></div>
     <div class="mrow"><button id="musicStop" class="secondary" data-hint="Stops the song, radio station or podcast now">Stop</button><button id="musicNextBtn" class="secondary" data-hint="Plays another song from the music folder">Next</button></div>
+  </div>
+  <div id="volume" class="card">
+    <div class="prow"><b>Volume</b><span class="pstate"><span id="volVal">--</span></span></div>
+    <input type="range" id="volSlider" min="0" max="100" step="1" value="50" aria-label="Speaker volume">
+    <p class="help" id="volHelp"></p>
   </div>
   <div id="camera" class="card">
     <img id="camImg" alt="Photo from the robot's camera">
@@ -408,11 +413,6 @@
       <p id="sleepWarn"></p>
       <button id="sleepGo">Go to deep sleep</button>
     </div>
-  </div>
-  <div id="volume" class="card">
-    <div class="prow"><b>Volume</b><span class="pstate"><span id="volVal">--</span></span></div>
-    <input type="range" id="volSlider" min="0" max="100" step="1" value="50" aria-label="Speaker volume">
-    <p class="help" id="volHelp"></p>
   </div>
   <div id="remote" class="card">
     <img id="liveImg" alt="Live view from the robot's camera">
@@ -563,6 +563,16 @@ var VOICE_COMMANDS = [
     ["Podcasts", "“play the latest episode of <a podcast from your list>”, “play podcast <name>” (the shows you list in music/radio.yaml on the backend)"],
     ["Stop", "“stop the radio”, “stop”, or the Stop button on this page"]
   ], "music"],
+  ["Spotify: remote control", [
+    ["Play", "“play Bohemian Rhapsody on Spotify”, “play Queen on Spotify” (a song or an artist), “play the album A Night at the Opera on Spotify”, “play my Chill Vibes playlist on Spotify”"],
+    ["Pause and resume", "“pause Spotify”, “resume Spotify”, “play Spotify”"],
+    ["Next and previous", "“next song on Spotify”, “previous song on Spotify” (Jarvis says the new title)"],
+    ["Volume", "“Spotify volume 40”, “turn Spotify up” / “turn Spotify down” (Spotify's own volume, not Jarvis's)"],
+    ["What is playing", "“what is playing on Spotify”"],
+    ["Shuffle", "“shuffle Spotify on” / “shuffle Spotify off”"],
+    ["Cover on the screen", "“track Spot” shows the song's cover as the wallpaper of Jarvis's screen, “stop Spot” turns it off (off until you ask)"],
+    ["Short form", "While Spotify plays and Jarvis plays nothing itself, “pause”, “next song”, “previous song” and “what is this song” work without saying “Spotify”"]
+  ], "music"],
   // Home Assistant (third value "ha"): listed only while the backend reports that Home Assistant works (see loadHaStatus)
   ["Home: lights and switches", [
     ["On and off", "“turn off the living room light”, “turn on the tv”, “switch off the fan”, “woonkamer lamp aan”, “doe de schuur uit”"],
@@ -586,11 +596,11 @@ var VOICE_COMMANDS = [
   ], "ha"]
 ];
 
-var musicOn = false, musicNext = 0, musicPlaying = false;
+var musicOn = false, musicNext = 0, musicPlaying = false, coverTracking = false;
 // What plays? The backend's music player says so (a script include, like ha.js): the Music card with Stop shows while it is on. Asked every 5 seconds.
 function loadMusicStatus() {
   var card = document.getElementById("music");
-  if (!panelUrl) { musicPlaying = false; if (musicOn) { musicOn = false; buildCommands(); } card.style.display = "none"; return; }
+  if (!panelUrl) { musicPlaying = false; coverTracking = false; if (musicOn) { musicOn = false; buildCommands(); } card.style.display = "none"; return; }
   if (Date.now() < musicNext) return;
   musicNext = Date.now() + 5000;
   window.JARVIS_MUSIC = null;
@@ -599,13 +609,14 @@ function loadMusicStatus() {
   s.onload = function () {
     var m = window.JARVIS_MUSIC || {};
     var on = !!m.on;
+    coverTracking = !!m.cover;   // backend: "track Spot" is on (no music.js "cover" = an older backend: off)
     musicPlaying = on && !!(m.now && m.now.title);   // a song, a radio station or a podcast is playing: the status says "Music mode"
     if (on !== musicOn) { musicOn = on; buildCommands(); }
     card.style.display = on ? "block" : "none";
     document.getElementById("musicNow").textContent = m.now && m.now.title ? "Playing: " + m.now.title + (m.now.artist ? " - " + m.now.artist : "") : "Nothing playing";
     s.remove();
   };
-  s.onerror = function () { musicPlaying = false; musicNext = Date.now() + 30000; if (musicOn) { musicOn = false; buildCommands(); } card.style.display = "none"; s.remove(); };
+  s.onerror = function () { musicPlaying = false; coverTracking = false; musicNext = Date.now() + 30000; if (musicOn) { musicOn = false; buildCommands(); } card.style.display = "none"; s.remove(); };
   document.head.appendChild(s);
 }
 var brainNext = 0;
@@ -986,7 +997,9 @@ function loadStatus() {
     $("iCamera", s.camera_detected ? "YES" + (s.camera_sensor ? " (" + s.camera_sensor + ")" : "") : "NO");
     $("iMac", s.mac || "");
     $("iMode", s.power === "console" ? "Console" : (s.power ? "Battery" : ""));
-    $("iStatus", stateName.charAt(0).toUpperCase() + stateName.slice(1));
+    var statusText = stateName.charAt(0).toUpperCase() + stateName.slice(1);
+    if (coverTracking && stateName === "idle") statusText += " - Spotify tracking";   // the backend's cover tracking ("track Spot") is on; music.js tells
+    $("iStatus", statusText);
     $("powerState", stateName.charAt(0).toUpperCase() + stateName.slice(1));
     document.getElementById("napBtn").textContent = s.napping ? "Wake up" : "Nap";
     isMuted = !!s.muted;
@@ -1485,7 +1498,7 @@ setInterval(pollPing, 333);  // ~3x/sec, per the settings page's own live-ping r
     "Mode": "Modus", "Brain": "Brein", "Uptime": "Looptijd", "YES": "JA", "NO": "NEE", "Console": "Console", "Battery": "Batterij", "timeout": "time-out",
     "no ip": "geen ip", "Could not reach Jarvis": "Kan Jarvis niet bereiken",
     // states
-    "Unknown": "Onbekend", "Starting": "Opstarten", "Wifi setup": "Wifi-installatie", "Idle": "Inactief", "Connecting": "Verbinden", "Listening": "Luisteren",
+    "Unknown": "Onbekend", "Starting": "Opstarten", "Wifi setup": "Wifi-installatie", "Idle": "Inactief", "Idle - Spotify tracking": "Inactief - Spotify volgen", "Connecting": "Verbinden", "Listening": "Luisteren",
     "Speaking": "Praten", "Notifying": "Melden", "Upgrading": "Updaten", "Activating": "Activeren", "Testing audio": "Audio testen", "Fatal error": "Fatale fout",
     "Napping": "Dutje", "Music mode": "Muziekmodus", "Going to sleep...": "Gaat slapen...",
     // buttons and cards
@@ -1699,6 +1712,16 @@ setInterval(pollPing, 333);  // ~3x/sec, per the settings page's own live-ping r
       ["Radio", "“play Radio 538”, “play jazz radio”, “put on NPO Radio 2”, “speel Q-music” (speelt tot je stopt)"],
       ["Podcasts", "“play the latest episode of <a podcast from your list>”, “play podcast <name>” (de programma’s die je opsomt in music/radio.yaml op de backend)"],
       ["Stop", "“stop the radio”, “stop”, of de knop Stop op deze pagina"]
+    ], "music"],
+    ["Spotify: afstandsbediening", [
+      ["Afspelen", "“play Bohemian Rhapsody on Spotify”, “speel Queen op Spotify” (een nummer of een artiest), “play the album A Night at the Opera on Spotify”, “play my Chill Vibes playlist on Spotify”"],
+      ["Pauze en verder", "“pause Spotify”, “resume Spotify”, “play Spotify”"],
+      ["Volgende en vorige", "“next song on Spotify”, “previous song on Spotify” (Jarvis zegt de nieuwe titel)"],
+      ["Volume", "“Spotify volume 40”, “turn Spotify up” / “turn Spotify down” (het volume van Spotify zelf, niet dat van Jarvis)"],
+      ["Wat speelt er?", "“what is playing on Spotify”"],
+      ["Shuffle", "“shuffle Spotify on” / “shuffle Spotify off”"],
+      ["Hoes op het scherm", "“track Spot” toont de hoes van het nummer als achtergrond op het scherm van Jarvis, “stop Spot” zet het uit (uit tot je erom vraagt)"],
+      ["Korte vorm", "Terwijl Spotify speelt en Jarvis zelf niets afspeelt, werken ook “pause”, “next song”, “previous song” en “what is this song” zonder “Spotify” erbij"]
     ], "music"],
     ["Thuis: lampen en schakelaars", [
       ["Aan en uit", "“turn off the living room light”, “turn on the tv”, “switch off the fan”, “woonkamer lamp aan”, “doe de schuur uit”"],
