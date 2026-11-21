@@ -573,6 +573,13 @@ var VOICE_COMMANDS = [
     ["Cover on the screen", "“track Spot” shows the song's cover as the wallpaper of Jarvis's screen, “stop Spot” turns it off (off until you ask)"],
     ["Short form", "While Spotify plays and Jarvis plays nothing itself, “pause”, “next song”, “previous song” and “what is this song” work without saying “Spotify”"]
   ], "music"],
+  ["Instant: stocks, space and pictures", [
+    ["Stocks", "“show stocks”, “stock overview”, “how are the markets”: your watchlist with a 5-day line, prices in euro and today's change, on the screen for 20 seconds"],
+    ["One stock", "“show ASML”, “how is Nvidia doing”, “AMD stock”, “show Brent oil”: the price, today's change and a 5-day chart (any name Yahoo Finance knows, for example “show Adyen”)"],
+    ["Space station", "“where is the ISS”, “show the space station”: a world map with a dot where the station is, and what it flies over"],
+    ["Picture of the day", "“show the astronomy picture of the day”, “NASA picture of the day”: today's NASA photo with its title"],
+    ["Ticker and list", "The prices also scroll along the bottom of the idle screen. Switch that off and edit the watchlist in the Screens card of the backend page"]
+  ], true],
   // Home Assistant (third value "ha"): listed only while the backend reports that Home Assistant works (see loadHaStatus)
   ["Home: lights and switches", [
     ["On and off", "“turn off the living room light”, “turn on the tv”, “switch off the fan”, “woonkamer lamp aan”, “doe de schuur uit”"],
@@ -1723,6 +1730,13 @@ setInterval(pollPing, 333);  // ~3x/sec, per the settings page's own live-ping r
       ["Hoes op het scherm", "“track Spot” toont de hoes van het nummer als achtergrond op het scherm van Jarvis, “stop Spot” zet het uit (uit tot je erom vraagt)"],
       ["Korte vorm", "Terwijl Spotify speelt en Jarvis zelf niets afspeelt, werken ook “pause”, “next song”, “previous song” en “what is this song” zonder “Spotify” erbij"]
     ], "music"],
+    ["Direct: aandelen, ruimte en plaatjes", [
+      ["Aandelen", "“show stocks”, “stock overview”, “toon aandelen”, “hoe staat de beurs ervoor”: je lijst met een lijntje van 5 dagen, koersen in euro en de verandering van vandaag, 20 seconden op het scherm"],
+      ["Eén aandeel", "“show ASML”, “how is Nvidia doing”, “AMD stock”, “show Brent oil”, “hoe staat asml ervoor”: de koers, de verandering van vandaag en een grafiek van 5 dagen (elke naam die Yahoo Finance kent, bijvoorbeeld “show Adyen”)"],
+      ["Ruimtestation", "“where is the ISS”, “waar is het ruimtestation”: een wereldkaart met een stip waar het station is, en waar het boven vliegt"],
+      ["Foto van de dag", "“show the astronomy picture of the day”, “NASA picture of the day”, “toon de foto van de dag”: de foto van NASA van vandaag met zijn titel"],
+      ["Ticker en lijst", "De koersen lopen ook als een ticker langs de onderkant van het rustscherm. Zet die uit en pas de lijst aan in de kaart Screens op de backendpagina"]
+    ], true],
     ["Thuis: lampen en schakelaars", [
       ["Aan en uit", "“turn off the living room light”, “turn on the tv”, “switch off the fan”, “woonkamer lamp aan”, “doe de schuur uit”"],
       ["Helderheid", "“dim the game room to 40”, “zet de lamp op 30 procent”"],
