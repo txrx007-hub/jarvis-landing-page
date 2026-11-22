@@ -1237,6 +1237,9 @@ function wheelCommand(x, y, power) {
   var f = -v[1], t = v[0], k = (m - STICK_DEADZONE) / (1 - STICK_DEADZONE) / (Math.abs(f) + Math.abs(t)) * power;
   return [Math.round((f + t) * k), Math.round((f - t) * k)];
 }
+function driveCmd(s) {   // the wheel command for a stick position; with the live view on the controls are reversed (right is left, up is down), as seen through the robot's camera
+  return wheelCommand(liveOn ? -s[0] : s[0], liveOn ? -s[1] : s[1], drivePower);
+}
 function stickNow() {   // the finger wins over the keyboard
   if (stickPointer !== null) return padVec;
   var kx = (keysHeld.right ? 1 : 0) - (keysHeld.left ? 1 : 0), ky = (keysHeld.down ? 1 : 0) - (keysHeld.up ? 1 : 0);
@@ -1248,7 +1251,7 @@ function sendDrive(l, r) {
   fetch("/api/drive?l=" + l + "&r=" + r, { method: "POST", cache: "no-store" }).catch(function () {});
 }
 function updateDrive() {
-  var s = stickNow(), cmd = wheelCommand(s[0], s[1], drivePower);
+  var s = stickNow(), cmd = driveCmd(s);
   var reach = stickEl.clientWidth * STICK_REACH, u = unitVec(s[0], s[1]);
   knobEl.style.transform = "translate(" + (u[0] * reach).toFixed(1) + "px," + (u[1] * reach).toFixed(1) + "px)";
   wheelLEl.textContent = cmd[0] + "%";
@@ -1258,7 +1261,7 @@ function updateDrive() {
     return;
   }
   if (Date.now() - lastSend >= 80) sendDrive(cmd[0], cmd[1]);   // a moving finger makes many events; the 150 ms timer carries the latest position
-  if (!driveTimer) driveTimer = setInterval(function () { var c = stickNow(), w = wheelCommand(c[0], c[1], drivePower); if (w[0] || w[1]) sendDrive(w[0], w[1]); else updateDrive(); }, 150);
+  if (!driveTimer) driveTimer = setInterval(function () { var c = stickNow(), w = driveCmd(c); if (w[0] || w[1]) sendDrive(w[0], w[1]); else updateDrive(); }, 150);
 }
 function releaseAll() {
   keysHeld = {}; padVec = [0, 0]; stickPointer = null;
