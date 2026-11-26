@@ -1473,7 +1473,7 @@ buildCommands();
 loadStatus();
 loadSettings();
 setInterval(loadStatus, 1000);  // CPU/RAM/PSRAM refresh every second, per request
-// Live Wi-Fi traffic of the robot (packets per second, Tx = sent, Rx = received), worked out from its own counters (/api/net) once a second while this page is visible.
+// Live Wi-Fi traffic of the robot (KB/s = 1000 bytes per second, like the backend panel; Tx = sent, Rx = received), worked out from its own byte counters (/api/net) once a second while this page is visible.
 // The same colours as the backend panel. Asking costs a packet or two itself, which is included in the numbers.
 var netPrev = null, netBusy = false;
 function pollNet() {
@@ -1482,8 +1482,8 @@ function pollNet() {
   fetch("/api/net", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (n) {
     var el = document.getElementById("iNet");
     if (netPrev && n.t_ms > netPrev.t_ms) {
-      var s = (n.t_ms - netPrev.t_ms) / 1000, tx = (n.tx_pkts - netPrev.tx_pkts) / s, rx = (n.rx_pkts - netPrev.rx_pkts) / s;
-      if (tx >= 0 && rx >= 0) el.innerHTML = '<span style="color:var(--tx)">' + tx.toFixed(1) + ' p/s</span> · <span style="color:var(--rx)">' + rx.toFixed(1) + " p/s</span>";   // sent (Tx) · received (Rx)
+      var s = (n.t_ms - netPrev.t_ms) / 1000, tx = ((n.tx_bytes - netPrev.tx_bytes) >>> 0) / s / 1000, rx = ((n.rx_bytes - netPrev.rx_bytes) >>> 0) / s / 1000;   // the counters are 32 bit and wrap: >>> 0
+      el.innerHTML = '<span style="color:var(--tx)">' + tx.toFixed(1) + ' KB/s</span> · <span style="color:var(--rx)">' + rx.toFixed(1) + " KB/s</span>";   // sent (Tx) · received (Rx)
     }
     netPrev = n;
   }).catch(function () { netPrev = null; }).then(function () { netBusy = false; });
