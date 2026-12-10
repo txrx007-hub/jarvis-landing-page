@@ -580,6 +580,19 @@ var VOICE_COMMANDS = [
     ["Picture of the day", "“show the astronomy picture of the day”, “NASA picture of the day”: today's NASA photo with its title"],
     ["Ticker and list", "The prices also scroll along the bottom of the idle screen. Switch that off and edit the watchlist in the Screens card of the backend page"]
   ], true],
+  ["Instant: plane radar", [
+    ["Planes overhead", "“what planes are overhead?”, “which planes are flying nearby?”, “show me the radar”, “plane radar”: Jarvis says how many planes are around and which one is nearest (airline, type, where from and where to), shows a radar of them for 20 seconds, then a live map with a turning green sweep for 15 seconds"],
+    ["Ask about it", "Within 3 minutes, about the nearest plane: “how fast is it flying?”, “how high is it?”, “where is it going?”, “which way is it flying?”"],
+    ["Plane alert", "“plane alerts on” / “plane alerts off”: Jarvis says “Look up: a KLM Boeing 737 is flying past…” when a plane flies over close and low (not at night and not too often: the distance, the height and the pause between alerts are set in data/.planes.json on the backend)"]
+  ], true],
+  ["Instant: rain radar and weather", [
+    ["Rain radar", "“show rain radar”, “rain radar”, “show the weather”: the rain radar over a map of your area, full screen for 23 seconds, with the weather in small windows: now (temperature, feels like, rain), humidity, clouds, wind, gusts, pressure, visibility and the next three days"],
+    ["Weather questions", "“what’s the weather like?”, “will it rain today?”, “do I need an umbrella?”: Jarvis says the temperature, whether rain is coming and tomorrow’s forecast, and shows the same screen"]
+  ], true],
+  ["Instant: chat mode", [
+    ["On and off", "“chat mode on” / “chat mode off”, “tools off” / “tools on”: with chat mode on the brain gets no tools, so a normal conversation is answered faster (also the Chat mode card on the backend page)"],
+    ["What still works", "The time, timers, lights, music, radio, the radar screens and the other instant commands (they never go through the brain). Web search, the camera and Home Assistant questions for the brain wait until “chat mode off”"]
+  ], true],
   // Home Assistant (third value "ha"): listed only while the backend reports that Home Assistant works (see loadHaStatus)
   ["Home: lights and switches", [
     ["On and off", "“turn off the living room light”, “turn on the tv”, “switch off the fan”, “woonkamer lamp aan”, “doe de schuur uit”"],
@@ -966,7 +979,7 @@ function fmtUptime(totalSeconds) {
 var pingInFlight = false;
 
 function pollPing() {
-  if (pingInFlight) return;
+  if (document.hidden || pingInFlight) return;   // nothing asked while the tab is hidden (see the visibilitychange listener at the end)
   pingInFlight = true;
   var start = performance.now();
   var el = document.getElementById("iPing");
@@ -987,6 +1000,7 @@ function fmtUsage(usedKb, totalKb, mb) {
 }
 
 function loadStatus() {
+  if (document.hidden) return;   // nothing asked while the tab is hidden (see the visibilitychange listener at the end)
   fetch("/api/status").then(function (r) { return r.json(); }).then(function (s) {
     var dot = document.getElementById("dot");
     dot.className = "dot " + (s.ip ? "on" : "off");
@@ -1490,6 +1504,13 @@ function pollNet() {
 }
 setInterval(pollNet, 1000);
 setInterval(pollPing, 333);  // ~3x/sec, per the settings page's own live-ping request
+// While this tab is hidden (another tab in front, the window minimised or covered) the page asks the robot nothing: status, ping and traffic all wait. On a weak
+// Wi-Fi link every request keeps the robot's radio awake and sending at full power; on 10 Dec 2026 the chip read 50-78 °C on evenings with this page open
+// (about five requests a second) and 34-41 °C when nobody had it open. Back in view, the page asks at once.
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden) { netPrev = null; return; }   // the first traffic reading after the pause starts fresh, not averaged over the hidden time
+  loadStatus(); pollNet(); pollPing();
+});
 </script>
 <dialog id="confirmBox" aria-labelledby="confirmText">
   <p id="confirmText"></p>
@@ -1565,7 +1586,7 @@ setInterval(pollPing, 333);  // ~3x/sec, per the settings page's own live-ping r
     "Idle clock after": "Klok bij inactiviteit na", "Quiet hours start": "Stille uren begin", "Quiet hours end": "Stille uren einde", "Weather city": "Plaats voor het weer",
     "Speaking screen effect": "Schermeffect tijdens praten", "Music screen picture": "Afbeelding muziekscherm", "Log detail": "Logdetail",
     "On": "Aan", "Off": "Uit", "off": "uit", "(not set)": "(niet ingesteld)",
-    "music icon 1": "muziekicoon 1", "music icon 2": "muziekicoon 2", "music icon 3": "muziekicoon 3", "music icon 4": "muziekicoon 4",
+    "music icon 1": "muziekicoon 1", "music icon 2": "muziekicoon 2", "music icon 3": "muziekicoon 3", "music icon 4": "muziekicoon 4", "station cover": "stationslogo",
     "line": "lopende regel", "chat": "chat", "how Jarvis's words show under the face: line = one line scrolling from right to left, chat = lines of text that scroll from top to bottom as they are spoken": "hoe Jarvis' woorden onder het gezicht staan: line = één regel die van rechts naar links loopt, chat = regels tekst die van boven naar beneden scrollen terwijl ze worden uitgesproken",
     "e.g. Amsterdam (leave empty for off)": "bijv. Amsterdam (leeg laten = uit)", "(leave empty for off)": "(leeg laten = uit)",
     "caps all movement, in percent": "begrenst alle beweging, in procenten",
@@ -1739,6 +1760,19 @@ setInterval(pollPing, 333);  // ~3x/sec, per the settings page's own live-ping r
       ["Ruimtestation", "“where is the ISS”, “waar is het ruimtestation”: een wereldkaart met een stip waar het station is, en waar het boven vliegt"],
       ["Foto van de dag", "“show the astronomy picture of the day”, “NASA picture of the day”, “toon de foto van de dag”: de foto van NASA van vandaag met zijn titel"],
       ["Ticker en lijst", "De koersen lopen ook als een ticker langs de onderkant van het rustscherm. Zet die uit en pas de lijst aan in de kaart Screens op de backendpagina"]
+    ], true],
+    ["Direct: vliegtuigradar", [
+      ["Vliegtuigen boven je", "“what planes are overhead?”, “show me the radar”, “welke vliegtuigen vliegen er boven ons?”, “toon de radar”, “vliegtuigradar”: Jarvis zegt hoeveel vliegtuigen er rondvliegen en welke het dichtstbij is (maatschappij, type, van waar naar waar), toont 20 seconden een radar met de vliegtuigen en daarna 15 seconden een live kaart met een draaiende groene radarlijn"],
+      ["Vraag erover", "Binnen 3 minuten, over het dichtstbijzijnde vliegtuig: “how fast is it flying?”, “how high is it?”, “hoe snel vliegt hij?”, “hoe hoog vliegt hij?”, “waar gaat hij naartoe?”, “welke kant vliegt hij op?”"],
+      ["Vliegtuigmelding", "“plane alerts on” / “plane alerts off”, “vliegtuigmeldingen aan” / “vliegtuigmeldingen uit”: Jarvis zegt “Kijk, daar vliegt een KLM Boeing 737…” als er een vliegtuig dichtbij en laag overvliegt (niet ’s nachts en niet te vaak: de afstand, de hoogte en de pauze tussen meldingen staan in data/.planes.json op de backend)"]
+    ], true],
+    ["Direct: regenradar en weer", [
+      ["Regenradar", "“show rain radar”, “laat regen radar zien”, “buienradar”, “toon het weer”: de regenradar over een kaart van je omgeving, 23 seconden over het hele scherm, met het weer in kleine vensters: nu (temperatuur, gevoelstemperatuur, regen), luchtvochtigheid, bewolking, wind, windstoten, luchtdruk, zicht en de komende drie dagen"],
+      ["Weervragen", "“what’s the weather like?”, “hoe is het weer?”, “gaat het vandaag regenen?”, “heb ik een paraplu nodig?”: Jarvis zegt de temperatuur, of er regen aankomt en het weer van morgen, en toont hetzelfde scherm"]
+    ], true],
+    ["Direct: praatmodus", [
+      ["Aan en uit", "“chat mode on” / “chat mode off”, “praatmodus aan” / “praatmodus uit”, “tools uit” / “tools aan”: met de praatmodus aan krijgt het brein geen tools, dus een gewoon gesprek wordt sneller beantwoord (ook de kaart Chat mode op de backendpagina)"],
+      ["Wat blijft werken", "De tijd, timers, lampen, muziek, radio, de radarschermen en de andere directe commando’s (die gaan nooit via het brein). Zoeken op internet, de camera en Home Assistant-vragen voor het brein wachten tot “praatmodus uit”"]
     ], true],
     ["Thuis: lampen en schakelaars", [
       ["Aan en uit", "“turn off the living room light”, “turn on the tv”, “switch off the fan”, “woonkamer lamp aan”, “doe de schuur uit”"],
