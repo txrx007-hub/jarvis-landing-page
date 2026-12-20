@@ -140,6 +140,18 @@ class Handler(BaseHTTPRequestHandler):
             self._send(html, "text/html; charset=utf-8")
         elif url.path == "/api/status":
             self._send(json.dumps(status(self.headers.get("Host", ""))))
+        elif url.path == "/devbat.js":   # the backend's phone and watch battery alerts (made-up watch and Fold); ?on=1 / ?on=0 switches them
+            want = parse_qs(url.query).get("on", [""])[0]
+            if want in ("0", "1"):
+                STATE["devbat"] = want == "1"
+            info = {"enabled": STATE.get("devbat", True), "low": 15, "quiet": "23-7", "ha": True,
+                    "devices": [{"name": "Galaxy Watch7", "kind": "watch", "level": 12, "charging": False}, {"name": "Galaxy Z Fold7", "kind": "fold", "level": 64, "charging": True}]}
+            self._send("window.JARVIS_DEVBAT = %s;" % json.dumps(info), "application/javascript; charset=utf-8")
+        elif url.path == "/chat.js":   # the backend's chat mode (the brain gets no tools); ?on=1 / ?on=0 switches it, like the real panel does for the robot's page
+            want = parse_qs(url.query).get("on", [""])[0]
+            if want in ("0", "1"):
+                STATE["chat"] = want == "1"
+            self._send("window.JARVIS_CHAT = %s;" % json.dumps({"on": bool(STATE.get("chat"))}), "application/javascript; charset=utf-8")
         elif url.path in ("/music.js", "/ha.js", "/pin.js", "/music-do.js", "/brain.js", "/face.js"):   # what the backend's control panel would answer (made-up song)
             now = {"title": "Sunrise Boulevard", "artist": "Neon Harbour"} if STATE["playing"] else None
             body = {"/music.js": "window.JARVIS_MUSIC = %s;" % json.dumps({"on": True, "now": now}),

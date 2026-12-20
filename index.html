@@ -251,6 +251,15 @@
   #follow .fhint { color: var(--muted); font-size: 13px; margin: 4px 0 10px; }
   #follow .fbtns { display: flex; gap: 10px; }
   #follow .fbtns button { margin-top: 0; }
+  #chat { margin-top: 10px; }
+  #chat .prow { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+  #chat .prow b { font-weight: 600; }
+  #chat .fhint { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+  #devbat { margin-top: 10px; }
+  #devbat .prow { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+  #devbat .prow b { font-weight: 600; }
+  #devbat .fhint { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+  #devbat .low { color: var(--danger, #e5484d); }
   #power .prow, #server .prow, #music .prow { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
   #power .prow b, #server .prow b, #music .prow b { font-weight: 600; }
   #power .pstate, #server .pstate, #music .pstate { color: var(--muted); font-size: 13px; }
@@ -388,6 +397,19 @@
     <p class="fhint">Only the eyes move; Jarvis stays where it is, unless Follow me is on. It takes a picture every second or so while idle.</p>
     <div class="fbtns"><button id="faceBtn" class="secondary" data-hint="Look at you once: takes a picture, finds your face and turns in up to three short steps">Face me</button></div>
   </div>
+  <div id="chat" class="card" style="display:none">
+    <div class="prow"><b>Chat mode</b>
+      <label class="theme-switch" data-hint="Chat mode: the brain gets no tools, so it can only talk. Saved on the backend; also by voice: “chat mode on” / “chat mode off”"><span id="chatWord">Off</span><input type="checkbox" id="chatSwitch" aria-label="Chat mode"><span class="track"></span></label>
+    </div>
+    <p class="fhint">On: Jarvis only talks, without tools (no web search, camera, Home Assistant or robot settings through the brain), so answers come faster and use about half the tokens. The time, lights, music, radio, the plane radar and the weather screen by voice still work. Off: normal, with all tools.</p>
+  </div>
+  <div id="devbat" class="card" style="display:none">
+    <div class="prow"><b>Phone and watch battery</b>
+      <label class="theme-switch" data-hint="Battery alerts: Jarvis says when your Galaxy Watch or Fold is almost empty (read from Home Assistant). Saved on the backend; also by voice: “battery alerts on” / “battery alerts off”"><span id="devbatWord">Off</span><input type="checkbox" id="devbatSwitch" aria-label="Battery alerts"><span class="track"></span></label>
+    </div>
+    <p class="fhint">On: when your Galaxy Watch or Fold is almost empty and not charging, Jarvis says so once (not at night). Off: no tracking, no alerts.</p>
+    <p class="fhint" id="devbatList"></p>
+  </div>
   <div id="power" class="card">
     <div class="prow"><b>Power</b><span class="pstate">Status: <span id="powerState">--</span></span></div>
     <div class="pbtns">
@@ -450,7 +472,7 @@ var GROUPS = [
   ["Motors", ["motor_trim", "turn_ms_per_90", "motor_a_invert", "motor_b_invert", "motor_swap", "soft_start_ms"]],
   ["Face and movement", ["talk_motion", "talk_power", "talk_alternate", "face_power", "face_deadzone", "follow_ms", "face_invert", "eyes_range", "eyes_range_y", "eyes_invert"]],
   ["Audio and wake word", ["mic_gain_db", "mic_hpf_hz", "wake_threshold", "wake_chirp"]],
-  ["Screen and quiet hours", ["subtitle_style", "idle_clock_min", "quiet_start", "quiet_end"]],
+  ["Screen and quiet hours", ["subtitle_style", "idle_clock_min", "clock_face", "claude_layout", "quiet_start", "quiet_end"]],
   ["Weather", ["weather_city"]],
   ["Camera", ["camera_af", "camera_brightness", "camera_saturation"]],
   ["Visualizer", ["visualizer_mode", "music_visualizer", "music_icon"]],
@@ -461,7 +483,7 @@ var LABELS = {
   motor_a_invert: "Right motor direction", motor_b_invert: "Left motor direction", motor_swap: "Swap left/right",
   soft_start_ms: "Soft start ramp", mic_gain_db: "Microphone gain", mic_hpf_hz: "Microphone low-cut filter", wake_threshold: "Wake sensitivity",
   shutter_sound: "Camera shutter sound", camera_af: "Camera autofocus", camera_idle_off: "Camera off between pictures", camera_brightness: "Camera brightness", camera_saturation: "Camera colour", wake_chirp: "Wake chirp",
-  subtitle_style: "Spoken text style", idle_clock_min: "Idle clock after", quiet_start: "Quiet hours start", quiet_end: "Quiet hours end",
+  subtitle_style: "Spoken text style", idle_clock_min: "Idle clock after", clock_face: "Idle clock face", claude_layout: "Claude usage screen", quiet_start: "Quiet hours start", quiet_end: "Quiet hours end",
   talk_motion: "Move while talking", talk_power: "Talking movement power", talk_alternate: "Talking: one wheel at a time", face_power: "Face turn: maximum power", face_deadzone: "Face turn: centre margin", follow_mode: "Follow me", follow_ms: "Follow: time between looks", face_invert: "Wheels: swap left/right (Face me, Follow me)", eyes_follow: "Eyes follow me", eyes_range: "Eyes: sideways travel", eyes_range_y: "Eyes: up and down travel", eyes_invert: "Eyes: swap left/right",
   weather_city: "Weather city", visualizer_mode: "Speaking screen effect", music_visualizer: "Moving bars during music", music_icon: "Music screen picture", log_level: "Log detail"
 };
@@ -691,6 +713,77 @@ function loadFaceStatus() {
   s.onerror = function () { faceNext = Date.now() + 30000; row.style.display = "none"; s.remove(); };
   document.head.appendChild(s);
 }
+var chatNext = 0, chatBusy = false;
+// Chat mode (the brain gets no tools): asked of the backend (a script include, like brain.js); the card shows only when the backend knows chat mode.
+// The switch asks chat.js?on=1 / ?on=0: the backend accepts that only from this page (like the Next button). An older backend without chat.js leaves the card out.
+function loadChatStatus(force) {
+  var card = document.getElementById("chat");
+  if (!panelUrl) { card.style.display = "none"; return; }
+  if (!force && (chatBusy || Date.now() < chatNext)) return;
+  chatNext = Date.now() + 5000;
+  window.JARVIS_CHAT = null;
+  var s = document.createElement("script");
+  s.src = panelUrl + "chat.js?" + (force || "") + Date.now();
+  s.onload = function () {
+    var c = window.JARVIS_CHAT || {};
+    if (c.available === false || typeof c.on !== "boolean") { card.style.display = "none"; s.remove(); return; }
+    card.style.display = "block";
+    document.getElementById("chatSwitch").checked = c.on;
+    document.getElementById("chatWord").textContent = c.on ? "On" : "Off";
+    s.remove();
+  };
+  s.onerror = function () { chatNext = Date.now() + 30000; card.style.display = "none"; s.remove(); };
+  document.head.appendChild(s);
+}
+document.getElementById("chatSwitch").addEventListener("change", function () {
+  var on = this.checked;
+  document.getElementById("chatWord").textContent = on ? "On" : "Off";
+  chatBusy = true;
+  loadChatStatus("on=" + (on ? "1" : "0") + "&");
+  setTimeout(function () { chatBusy = false; }, 1500);
+});
+var devbatNext = 0, devbatBusy = false;
+// Phone and watch battery (backend module devbattery): a script include like chat.js; ?on=1 / ?on=0 switches it (the backend accepts that only from this page).
+function loadDevbatStatus(force) {
+  var card = document.getElementById("devbat");
+  if (!panelUrl) { card.style.display = "none"; return; }
+  if (!force && (devbatBusy || Date.now() < devbatNext)) return;
+  devbatNext = Date.now() + 15000;
+  window.JARVIS_DEVBAT = null;
+  var s = document.createElement("script");
+  s.src = panelUrl + "devbat.js?" + (force || "") + Date.now();
+  s.onload = function () {
+    var b = window.JARVIS_DEVBAT || {};
+    if (b.available === false || typeof b.enabled !== "boolean") { card.style.display = "none"; s.remove(); return; }
+    card.style.display = "block";
+    document.getElementById("devbatSwitch").checked = b.enabled;
+    document.getElementById("devbatWord").textContent = b.enabled ? "On" : "Off";
+    var list = document.getElementById("devbatList");
+    list.innerHTML = "";
+    if (b.ha === false) {
+      list.textContent = "Home Assistant does not answer.";
+    } else if (!(b.devices || []).length) {
+      list.textContent = "No watch or Fold in Home Assistant yet: install the Home Assistant app on the phone and its Wear OS app on the watch.";
+    } else {
+      b.devices.forEach(function (d) {
+        var line = document.createElement("div");
+        line.textContent = d.name + ": " + (d.level == null ? "?" : d.level + "%") + (d.charging ? " (charging)" : "");
+        if (d.level != null && d.level < b.low && !d.charging) line.className = "low";
+        list.appendChild(line);
+      });
+    }
+    s.remove();
+  };
+  s.onerror = function () { devbatNext = Date.now() + 30000; card.style.display = "none"; s.remove(); };
+  document.head.appendChild(s);
+}
+document.getElementById("devbatSwitch").addEventListener("change", function () {
+  var on = this.checked;
+  document.getElementById("devbatWord").textContent = on ? "On" : "Off";
+  devbatBusy = true;
+  loadDevbatStatus("on=" + (on ? "1" : "0") + "&");
+  setTimeout(function () { devbatBusy = false; }, 1500);
+});
 var haOk = false, haNext = 0;
 // Does Home Assistant work from the backend? Asked of the backend (a script include, like the PIN): the Home Assistant commands are listed only while it does.
 function loadHaStatus() {
@@ -1192,6 +1285,8 @@ function renderServer(s) {
   loadMusicStatus();
   loadBrainStatus();
   loadFaceStatus();
+  loadChatStatus();
+  loadDevbatStatus();
 }
 document.getElementById("advBtn").addEventListener("click", function () {
   if (panelUrl) window.open(panelUrl + "auto", "_blank");
@@ -1571,6 +1666,18 @@ document.addEventListener("visibilitychange", function () {
     "Top speed": "Topsnelheid", "Steering trim": "Stuurcorrectie", "Turn duration (90°)": "Draaitijd (90°)", "Right motor direction": "Richting rechtermotor",
     "Left motor direction": "Richting linkermotor", "Swap left/right": "Links/rechts omwisselen", "Soft start ramp": "Zachte start", "Microphone gain": "Microfoonversterking",
     "Follow me": "Volg mij", "Face me": "Naar mij kijken", "On": "Aan", "Off": "Uit",
+    "Chat mode": "Praatmodus",
+    "Phone and watch battery": "Telefoon- en horlogebatterij", "Battery alerts": "Batterijmeldingen",
+    "On: when your Galaxy Watch or Fold is almost empty and not charging, Jarvis says so once (not at night). Off: no tracking, no alerts.": "Aan: is je Galaxy Watch of Fold bijna leeg en laadt hij niet, dan zegt Jarvis dat één keer (niet 's nachts). Uit: niets volgen, geen meldingen.",
+    "No watch or Fold in Home Assistant yet: install the Home Assistant app on the phone and its Wear OS app on the watch.": "Nog geen horloge of Fold in Home Assistant: installeer de Home Assistant-app op de telefoon en de Wear OS-app op het horloge.",
+    "Home Assistant does not answer.": "Home Assistant geeft geen antwoord.",
+    "Battery alerts: Jarvis says when your Galaxy Watch or Fold is almost empty (read from Home Assistant). Saved on the backend; also by voice: “battery alerts on” / “battery alerts off”": "Batterijmeldingen: Jarvis zegt het als je Galaxy Watch of Fold bijna leeg is (gelezen uit Home Assistant). Opgeslagen op de backend; ook met je stem: “batterijmeldingen aan” / “batterijmeldingen uit”",
+    "Claude usage screen": "Claude-verbruikscherm", "cards": "kaarten", "gauge": "wijzer", "meter": "meter", "panel": "paneel",
+    "the look of the Claude usage screen (\"Claude usage on\"): cards = two cards with bars, gauge = a round meter for the 5-hour limit, meter = compact with a warning box, panel = like Claude's own usage page, tokens = tokens today, this week and month, the API value and a bar per day": "hoe het Claude-verbruikscherm eruitziet (\"Claude-verbruik aan\"): kaarten = twee kaarten met balken, wijzer = een ronde meter voor de 5-uurslimiet, meter = compact met een waarschuwingsvak, paneel = zoals Claudes eigen verbruikspagina, tokens = tokens vandaag, deze week en maand, de API-waarde en een balk per dag", "tokens": "tokens", "city": "stad",
+    "Idle clock face": "Klokweergave bij rust", "base": "basis", "weather": "weer", "flip": "flip",
+    "the idle clock's look: base = the big clock, weather = a weather-station clock with the city, the weather, seconds, temperature and humidity (needs a weather city), flip = flip-card digits with the date and seconds, city = big flip cards between a green city skyline with wind turbines": "hoe de klok bij rust eruitziet: basis = de grote klok, weer = een weerstationklok met de plaats, het weer, seconden, temperatuur en luchtvochtigheid (heeft een plaats voor het weer nodig), flip = flipkaartcijfers met de datum en seconden, stad = grote flipkaarten tussen een groene stadssilhouet met windmolens",
+    "Chat mode: the brain gets no tools, so it can only talk. Saved on the backend; also by voice: “chat mode on” / “chat mode off”": "Praatmodus: het brein krijgt geen tools, dus het kan alleen praten. Opgeslagen op de backend; ook met je stem: “praatmodus aan” / “praatmodus uit”",
+    "On: Jarvis only talks, without tools (no web search, camera, Home Assistant or robot settings through the brain), so answers come faster and use about half the tokens. The time, lights, music, radio, the plane radar and the weather screen by voice still work. Off: normal, with all tools.": "Aan: Jarvis praat alleen, zonder tools (niet zoeken op internet, geen camera, Home Assistant of robotinstellingen via het brein), dus antwoorden komen sneller en kosten ongeveer de helft van de tokens. De tijd, lampen, muziek, radio, de vliegtuigradar en het weerscherm met je stem werken nog steeds. Uit: normaal, met alle tools.",
     "Jarvis turns on the spot towards your face. Keep it on a flat table with room to turn.": "Jarvis draait op de plek naar je gezicht. Zet hem op een vlakke tafel met ruimte om te draaien.",
     "Follow mode: while Jarvis is idle it keeps turning towards your face. It needs your own voice server and your face in front of the camera, and it is always off again after a restart": "Volgmodus: zolang Jarvis niets doet blijft hij naar je gezicht draaien. Hij heeft je eigen spraakserver nodig en je gezicht voor de camera, en staat na een herstart altijd weer uit",
     "Look at you once: takes a picture, finds your face and turns in up to three short steps": "Kijkt één keer naar je: neemt een foto, vindt je gezicht en draait in maximaal drie korte stappen",
